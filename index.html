@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Obsidian Vault — End-to-End Encrypted (Offline, No-Build)</title>
+<style>
+  :root{
+    --bg-1:#0b1020; --bg-2:#05060d; --bg-3:#04040a;
+    --glass: rgba(255,255,255,.06);
+    --glass-2: rgba(255,255,255,.10);
+    --text:#fff; --muted:rgba(255,255,255,.65);
+    --accent-1:#6366f1; --accent-2:#06b6d4; --accent-3:#ec4899;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--text); font:14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 0% 0%, var(--bg-1) 0%, var(--bg-2) 60%, var(--bg-3) 100%);
+    overflow-x:hidden;
+  }
+  .shell{max-width:1100px;margin:0 auto;padding:24px}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .logo{
+    width:44px;height:44px;border-radius:16px;
+    display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--accent-1),var(--accent-2));
+    box-shadow:0 20px 40px rgba(0,0,0,.45);
+  }
+  .title{font-weight:650;letter-spacing:.2px}
+  .muted{color:var(--muted);font-size:12px}
+  .badge{
+    display:inline-flex;gap:8px;align-items:center;padding:6px 10px;border-radius:999px;
+    background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); font-size:12px
+  }
+  .btn{
+    border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06);
+    color:var(--text); padding:9px 12px; border-radius:14px; cursor:pointer; font-weight:600;
+    transition:transform .06s ease, background .2s ease;
+  }
+  .btn:hover{background:rgba(255,255,255,.10)}
+  .btn:active{transform:scale(.98)}
+  .btn-primary{
+    border:none; background:linear-gradient(135deg,var(--accent-1),var(--accent-2));
+    box-shadow:0 12px 32px rgba(3, 105, 161, .45);
+  }
+  .grid{display:grid;gap:24px}
+  @media(min-width:900px){ .grid{grid-template-columns:1fr 1fr} }
+  .card{
+    border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06);
+    border-radius:24px; padding:20px; backdrop-filter:blur(14px);
+    box-shadow:0 24px 60px rgba(0,0,0,.35);
+    animation:cardIn .4s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes cardIn{from{opacity:0; transform:translateY(12px)} to{opacity:1; transform:none}}
+  .tagline{
+    text-align:center; margin-top:10px; font-weight:600;
+    background:linear-gradient(90deg,#c7d2fe,#a5f3fc,#fbcfe8);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation:float 6s ease-in-out infinite;
+  }
+  @keyframes float{0%,100%{transform:translateY(-6px)}50%{transform:translateY(0)}}
+  .orb{
+    position:absolute; inset:auto auto auto -80px; width:360px; height:360px; z-index:-1;
+    border-radius:999px; filter:blur(70px) opacity(.55);
+    background:radial-gradient(75% 75% at 50% 50%, rgba(99,102,241,.65), rgba(14,165,233,.35), rgba(236,72,153,.25));
+    animation:orb 8s ease-in-out infinite;
+  }
+  .orb.b{left:auto; right:-80px; animation-delay:2s}
+  @keyframes orb{0%{transform:translate(-40px,-20px) scale(.85)}25%{transform:translate(40px,10px) scale(1.05)}
+    50%{transform:translate(-10px,-6px) scale(.97)}100%{transform:translate(0,0) scale(1)}}
+  label span{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  input{
+    width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);
+    background:rgba(255,255,255,.06); color:var(--text); outline:none;
+  }
+  input::placeholder{color:rgba(255,255,255,.35)}
+  .row{display:flex;gap:10px;align-items:center}
+  .row-right{display:flex;gap:8px;align-items:center}
+  ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+  .item{
+    display:flex; justify-content:space-between; align-items:center; gap:12px;
+    border:1px solid rgba(255,255,255,.12); background:linear-gradient(135deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+    padding:14px 14px; border-radius:18px; overflow:hidden; animation:pop .35s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes pop{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
+  .site{font-weight:600; font-size:14px; max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .sub{color:var(--muted); font-size:12px; max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .secret{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    color:rgba(255,255,255,.7); filter:blur(6px) saturate(0); position:relative; max-width:140px}
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:rgba(24,24,28,.8); border:1px solid rgba(255,255,255,.12);
+    padding:8px 12px; border-radius:12px; backdrop-filter:blur(8px); font-size:13px;
+    box-shadow:0 16px 40px rgba(0,0,0,.4); opacity:0; pointer-events:none; transition:opacity .2s ease, transform .2s ease;
+  }
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+  .footer{display:flex;justify-content:space-between;align-items:center;margin-top:16px;color:rgba(255,255,255,.45);font-size:11px}
+  .link{color:rgba(255,255,255,.6);text-decoration:underline dotted;cursor:pointer}
+  /* tiny icons */
+  .ico{width:16px;height:16px;display:inline-block;vertical-align:text-bottom}
+  .ico.copy{mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" stroke="black" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><rect x="2" y="2" width="13" height="13" rx="2"/></svg>') center/contain}
+  .ico.trash{mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" stroke="black" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>') center/contain}
+  .ico.lock{mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" stroke="black" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>') center/contain}
+  .ico.eyeoff{mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" stroke="black" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C7 20 2.73 17.11 1 12c.46-1.23 1.12-2.36 1.94-3.36"/><path d="M10.58 10.58a3 3 0 0 1 4.24 4.24"/><path d="M1 1l22 22"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c5 0 9.27 2.89 11 8a11.42 11.42 0 0 1-2.21 3.34"/></svg>') center/contain}
+  .ico.logout{mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" stroke="black" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>') center/contain}
+  .ico{background:#fff}
+</style>
+</head>
+<body>
+<div class="orb"></div><div class="orb b"></div>
+
+<div class="shell">
+  <header>
+    <div class="row">
+      <div class="logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <div style="margin-left:12px">
+        <div class="title">Obsidian Vault</div>
+        <div class="muted">Passwords you can’t see — only copy.</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="badge"><span class="ico lock"></span><span id="badgeText">Zero-Knowledge</span></div>
+      <button id="lockBtn" class="btn" style="display:none"><span class="ico logout"></span> Lock</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT -->
+    <section class="card" id="leftCard">
+      <div class="row" style="justify-content:space-between; align-items:flex-start">
+        <div>
+          <div class="title" style="font-size:16px" id="leftTitle">Unlock Vault</div>
+          <div class="muted" style="margin-top:6px; max-width:520px" id="leftSub">
+            Set or enter your master password. We never store it. Lose it and the data is irrecoverable.
+          </div>
+        </div>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="7.5" cy="15.5" r="5.5"/><path d="M14 12l7-7"/><path d="M15 7h6v6"/>
+        </svg>
+      </div>
+
+      <form id="unlockForm" style="margin-top:12px">
+        <label><span>Master Password</span>
+          <input id="mpw" type="password" placeholder="Set once — remember it" autocomplete="current-password" />
+        </label>
+        <div class="row" style="justify-content:space-between;margin-top:10px">
+          <label class="muted" style="display:flex;align-items:center;gap:8px">
+            <input type="checkbox" id="showPw" style="width:14px;height:14px" />
+            Show
+          </label>
+          <button class="btn btn-primary" id="unlockBtn" type="submit">Unlock / Create</button>
+        </div>
+      </form>
+
+      <form id="addForm" style="display:none; margin-top:12px">
+        <label><span>Website / App</span><input id="site" type="text" placeholder="e.g. example.com" /></label>
+        <div style="height:10px"></div>
+        <label><span>Username (optional)</span><input id="user" type="text" placeholder="name@domain.com" /></label>
+        <div style="height:10px"></div>
+        <label><span>Password / Secret</span><input id="secret" type="password" placeholder="••••••••" /></label>
+        <div style="height:12px"></div>
+        <button class="btn btn-primary" type="submit">+ Save Secret</button>
+      </form>
+
+      <div class="tagline">End-to-End Encrypted • Local-Only • Copy-Without-Reveal</div>
+    </section>
+
+    <!-- RIGHT -->
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="title" style="font-size:16px">Vault Items</div>
+        <div class="muted"><span class="ico eyeoff"></span> Hidden by design</div>
+      </div>
+      <div id="lockedNote" class="muted" style="margin-top:10px">Unlock to view your encrypted index (still hidden).</div>
+      <ul id="list" style="margin-top:12px; display:none"></ul>
+
+      <div class="footer">
+        <div>Data lives in your browser only • AES-256-GCM • PBKDF2-SHA256</div>
+        <div class="link" id="resetLink">Reset vault</div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="toast" class="toast">Copied</div>
+
+<noscript>
+  <div style="position:fixed;inset:20px; background:#111; color:#fff; padding:12px; border-radius:10px;">
+    This app needs JavaScript enabled.
+  </div>
+</noscript>
+
+<script>
+/* ====== Minimal E2EE vault (vanilla JS) ====== */
+const LS_KEY = "e2ee-vault-data"; // { salt:[...], payload:{iv:[...], ct:[...]} }
+
+const qs = s => document.querySelector(s);
+const list = qs("#list");
+const lockedNote = qs("#lockedNote");
+const toast = qs("#toast");
+const lockBtn = qs("#lockBtn");
+const badgeText = qs("#badgeText");
+
+const unlockForm = qs("#unlockForm");
+const addForm = qs("#addForm");
+const mpw = qs("#mpw");
+const showPw = qs("#showPw");
+const site = qs("#site");
+const user = qs("#user");
+const secret = qs("#secret");
+const leftTitle = qs("#leftTitle");
+const leftSub = qs("#leftSub");
+const resetLink = qs("#resetLink");
+const unlockBtn = qs("#unlockBtn");
+
+let vaultBlob = loadVaultBlob();        // persisted container (salt + encrypted payload)
+let key = null;                         // CryptoKey once derived
+let items = [];                         // decrypted items when unlocked
+let unlocked = false;
+
+init();
+
+function init(){
+  // If first run, create salt container
+  if(!vaultBlob){
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    vaultBlob = { salt: Array.from(salt), payload: null };
+    saveVaultBlob(vaultBlob);
+  }
+
+  showPw.addEventListener("change", () => { mpw.type = showPw.checked ? "text" : "password"; });
+  unlockForm.addEventListener("submit", onUnlock);
+  addForm.addEventListener("submit", onAdd);
+  lockBtn.addEventListener("click", lock);
+  resetLink.addEventListener("click", resetEverything);
+
+  render();
+}
+
+/* ---------- Crypto ---------- */
+async function deriveKey(masterPassword, salt){
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey("raw", enc.encode(masterPassword), {name:"PBKDF2"}, false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name:"PBKDF2", salt, iterations:210000, hash:"SHA-256" },
+    baseKey, { name:"AES-GCM", length:256 }, false, ["encrypt","decrypt"]
+  );
+}
+async function encryptJSON(key, data){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, bytes);
+  return { iv: Array.from(iv), ct: Array.from(new Uint8Array(ct)) };
+}
+async function decryptJSON(key, blob){
+  const iv = new Uint8Array(blob.iv);
+  const ct = new Uint8Array(blob.ct);
+  const bytes = await crypto.subtle.decrypt({name:"AES-GCM", iv}, key, ct);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+/* ---------- Storage ---------- */
+function loadVaultBlob(){
+  try{ const raw = localStorage.getItem(LS_KEY); return raw ? JSON.parse(raw) : null; }
+  catch{ return null; }
+}
+function saveVaultBlob(b){ localStorage.setItem(LS_KEY, JSON.stringify(b)); }
+function purgeVault(){ localStorage.removeItem(LS_KEY); }
+
+/* ---------- UI Actions ---------- */
+async function onUnlock(e){
+  e.preventDefault();
+  const pw = (mpw.value || "").trim();
+  if(!pw) { flash("Enter master password"); return; }
+
+  unlockBtn.disabled = true; unlockBtn.textContent = "Unlocking…";
+  try{
+    const salt = new Uint8Array(vaultBlob.salt);
+    const k = await deriveKey(pw, salt);
+    let decrypted = [];
+    if(vaultBlob.payload){ decrypted = await decryptJSON(k, vaultBlob.payload); }
+    key = k; items = decrypted; unlocked = true;
+    flash("Vault unlocked");
+  }catch{
+    flash("Wrong password");
+    unlocked = false; key = null; items = [];
+  }finally{
+    unlockBtn.disabled = false; unlockBtn.textContent = "Unlock / Create";
+    mpw.value = "";
+    render();
+  }
+}
+
+async function persist(){
+  if(!key) return;
+  const payload = await encryptJSON(key, items);
+  vaultBlob = { salt: vaultBlob.salt, payload };
+  saveVaultBlob(vaultBlob);
+}
+
+async function onAdd(e){
+  e.preventDefault();
+  const s = site.value.trim();
+  const u = user.value.trim();
+  const p = secret.value;
+  if(!s || !p) { flash("Site and secret required"); return; }
+  items = [{ id: crypto.randomUUID(), site:s, username:u, secret:p, createdAt: Date.now() }, ...items];
+  await persist();
+  site.value = ""; user.value = ""; secret.value = "";
+  flash("Saved to vault");
+  render();
+}
+
+function lock(){
+  unlocked = false; key = null; items = [];
+  flash("Locked"); render();
+}
+
+function resetEverything(){
+  if(!confirm("This will erase the encrypted vault. Continue?")) return;
+  purgeVault(); location.reload();
+}
+
+/* ---------- Render ---------- */
+function render(){
+  // header
+  badgeText.textContent = unlocked ? "Locked by You" : "Zero-Knowledge";
+  lockBtn.style.display = unlocked ? "inline-block" : "none";
+
+  // left card
+  if(unlocked){
+    leftTitle.textContent = "Add Credential";
+    leftSub.textContent = "Your data is encrypted locally. New entries are added without ever revealing existing secrets on-screen.";
+    unlockForm.style.display = "none";
+    addForm.style.display = "block";
+  }else{
+    leftTitle.textContent = "Unlock Vault";
+    leftSub.textContent = "Set or enter your master password. We never store it. Lose it and the data is irrecoverable.";
+    unlockForm.style.display = "block";
+    addForm.style.display = "none";
+  }
+
+  // right card
+  if(!unlocked){
+    lockedNote.style.display = "block";
+    list.style.display = "none";
+    list.innerHTML = "";
+    return;
+  }
+
+  lockedNote.style.display = "none";
+  list.style.display = "grid";
+  list.innerHTML = "";
+
+  if(items.length === 0){
+    // empty state
+    const li = document.createElement("div");
+    li.className = "muted";
+    li.style.marginTop = "10px";
+    li.innerHTML = `
+      <div style="display:grid;place-items:center;margin:8px 0 4px 0">
+        <div style="width:64px;height:64px;border-radius:20px;background:linear-gradient(135deg,var(--accent-1),var(--accent-2));
+          display:grid;place-items:center;box-shadow:0 18px 40px rgba(0,0,0,.35)">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+      </div>
+      <div style="text-align:center;color:#fff">No items yet</div>
+      <div style="text-align:center;margin-top:4px">Add your first credential on the left. Passwords remain visually hidden; use Copy to paste where needed.</div>
+    `;
+    list.appendChild(li);
+    return;
+  }
+
+  for(const it of items){
+    const li = document.createElement("li"); li.className = "item";
+    const left = document.createElement("div");
+    left.style.minWidth = "0";
+    left.innerHTML = `
+      <div class="site" title="${escapeHtml(it.site)}">${escapeHtml(it.site)}</div>
+      <div class="sub" title="${escapeHtml(it.username||"")}">${escapeHtml(it.username || "—")}</div>
+    `;
+    const right = document.createElement("div"); right.className = "row-right";
+
+    const secretBlur = document.createElement("div"); secretBlur.className = "secret"; secretBlur.textContent = "••••••••••";
+    right.appendChild(secretBlur);
+
+    const copyBtn = document.createElement("button"); copyBtn.className = "btn";
+    copyBtn.innerHTML = `<span class="ico copy"></span> Copy`;
+    copyBtn.onclick = async () => {
+      try{
+        await navigator.clipboard.writeText(it.secret);
+        flash("Password copied");
+        setTimeout(async ()=>{ try{ await navigator.clipboard.writeText(""); }catch{} }, 20000);
+      }catch{ flash("Clipboard blocked"); }
+    };
+    right.appendChild(copyBtn);
+
+    const delBtn = document.createElement("button"); delBtn.className = "btn"; delBtn.innerHTML = `<span class="ico trash"></span>`;
+    delBtn.title = "Delete";
+    delBtn.onclick = async () => {
+      items = items.filter(x => x.id !== it.id);
+      await persist(); flash("Removed"); render();
+    };
+    right.appendChild(delBtn);
+
+    li.appendChild(left); li.appendChild(right);
+    list.appendChild(li);
+  }
+}
+
+/* ---------- Helpers ---------- */
+function flash(msg){
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(flash._t);
+  flash._t = setTimeout(()=> toast.classList.remove("show"), 2000);
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+</body>
+</html>
